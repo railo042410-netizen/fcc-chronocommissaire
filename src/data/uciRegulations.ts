@@ -1,0 +1,78 @@
+import { UCIRegulationArticle } from '../types/cycling';
+
+export const CHF_TO_COP_EXCHANGE_RATE = 4500;
+
+export const UCI_REGULATION_ARTICLES: UCIRegulationArticle[] = [
+  {
+    code: '2.12.007.4.1',
+    shortTitle: 'Abrigo indebido tras vehículo (Slipstreaming / Tras-coche)',
+    description: 'Permanecer voluntariamente al abrigo de un vehículo motorizado en carrera durante más de 100 metros o reiteradamente.',
+    defaultFineCHF: 200,
+    defaultTimePenaltySec: 20,
+    defaultPointsDeduction: 10,
+    category: 'Vehículos',
+  },
+  {
+    code: '2.12.007.4.3',
+    shortTitle: 'Remolque voluntario o empujón de vehículo/corredor',
+    description: 'Sujetarse a un vehículo en marcha, remolque intencional o impulso indebido por parte de un auxiliar o corredor.',
+    defaultFineCHF: 300,
+    defaultTimePenaltySec: 60,
+    defaultPointsDeduction: 20,
+    category: 'Comportamiento',
+  },
+  {
+    code: '2.12.007.8.1',
+    shortTitle: 'Desvío de trayectoria / Obstrucción de adelantamiento CRI',
+    description: 'En prueba contrarreloj, no guardar la distancia reglamentaria de 2 metros laterales o cerrar trayectoria ante el corredor adelantante.',
+    defaultFineCHF: 150,
+    defaultTimePenaltySec: 15,
+    defaultPointsDeduction: 5,
+    category: 'Comportamiento',
+  },
+  {
+    code: '2.12.007.6.3',
+    shortTitle: 'Avituallamiento no autorizado en zona final',
+    description: 'Recibir avituallamiento líquido o sólido en los últimos 20 km de etapa o en tramos no autorizados por el Colegio de Comisarios.',
+    defaultFineCHF: 100,
+    defaultTimePenaltySec: 10,
+    defaultPointsDeduction: 0,
+    category: 'Técnico',
+  },
+  {
+    code: '2.12.007.1.1',
+    shortTitle: 'Dorsal o transpondedor alterado / mal ubicado',
+    description: 'Dorsal recortado, doblado, invisible o transpondedor electrónico montado indebidamente en la horquilla de la bicicleta.',
+    defaultFineCHF: 50,
+    defaultTimePenaltySec: 0,
+    defaultPointsDeduction: 0,
+    category: 'Técnico',
+  },
+  {
+    code: '2.12.007.2.2',
+    shortTitle: 'Posición no reglamentaria sobre la bicicleta CRI',
+    description: 'Adoptar posiciones de contrarreloj que violen los parámetros bioclimáticos y de soporte de antebrazos fijados por la UCI.',
+    defaultFineCHF: 200,
+    defaultTimePenaltySec: 30,
+    defaultPointsDeduction: 15,
+    category: 'Técnico',
+  },
+  {
+    code: '2.12.007.7.1',
+    shortTitle: 'Desecho de residuos fuera de Zona Verde (Waste Zone)',
+    description: 'Arrojar bidones, geles o envoltorios en zonas naturales protegidas o fuera de las zonas ecológicas habilitadas.',
+    defaultFineCHF: 250,
+    defaultTimePenaltySec: 30,
+    defaultPointsDeduction: 10,
+    category: 'Medio Ambiente',
+  },
+  {
+    code: '2.12.007.8.3',
+    shortTitle: 'Desobediencia a órdenes del Comisario o Bandera Roja',
+    description: 'Ignorar advertencias de seguridad de comisarios motorizados o continuar marcha tras indicación de detención.',
+    defaultFineCHF: 500,
+    defaultTimePenaltySec: 120,
+    defaultPointsDeduction: 25,
+    category: 'Seguridad',
+  },
+];

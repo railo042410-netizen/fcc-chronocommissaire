@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="110" fill="#090A0F"/>
+  <circle cx="256" cy="256" r="210" fill="#0E1320" stroke="#E11D48" stroke-width="14"/>
+  <!-- Stopwatch ticks -->
+  <line x1="256" y1="66" x2="256" y2="90" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+  <line x1="446" y1="256" x2="422" y2="256" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+  <line x1="256" y1="446" x2="256" y2="422" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+  <line x1="66" y1="256" x2="90" y2="256" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+  <!-- Stopwatch needle / cycling symbol -->
+  <polygon points="256,120 274,250 256,268 238,250" fill="#E11D48"/>
+  <circle cx="256" cy="256" r="24" fill="#FFFFFF"/>
+  <circle cx="256" cy="256" r="10" fill="#E11D48"/>
+  <!-- FCC Brand Typography -->
+  <text x="256" y="360" font-family="'Outfit', sans-serif" font-weight="900" font-size="64" fill="#FFFFFF" text-anchor="middle" letter-spacing="4">FCC</text>
+  <text x="256" y="396" font-family="'Outfit', sans-serif" font-weight="700" font-size="22" fill="#E11D48" text-anchor="middle" letter-spacing="6">CHRONO PRO</text>
+</svg>

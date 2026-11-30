@@ -1,0 +1,6 @@
+{
+  "name": "FCC ChronoCommissaire Pro",
+  "description": "Plataforma PWA de alta precisión para el Colegio de Comisarios de la Federación Colombiana de Ciclismo. Cronometraje CRI/Ruta offline-first, startlist, sanciones UCI y boletines oficiales.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
