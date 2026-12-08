@@ -9,31 +9,20 @@ const DEFAULT_STATE = {
   tokenVersion: 1,
 };
 
-let cache = null;
-let cacheAt = 0;
-
-/** Estado global de cuentas, persistido en Vercel Blob. */
+/** Estado global de cuentas, persistido en Vercel Blob (sin caché en memoria: evita estados viejos entre instancias). */
 export async function readState() {
-  if (cache && Date.now() - cacheAt < 2000) return cache;
-  if (!TOKEN) {
-    cache = DEFAULT_STATE;
-    cacheAt = Date.now();
-    return cache;
-  }
+  if (!TOKEN) return DEFAULT_STATE;
   try {
     const blob = await get(PATHNAME, { token: TOKEN });
-    const text = await blob.text();
-    const parsed = JSON.parse(text);
-    cache = {
+    const parsed = JSON.parse(await blob.text());
+    return {
       master: parsed.master || DEFAULT_STATE.master,
       subaccounts: Array.isArray(parsed.subaccounts) ? parsed.subaccounts : [],
       tokenVersion: parsed.tokenVersion || 1,
     };
   } catch {
-    cache = DEFAULT_STATE;
+    return DEFAULT_STATE;
   }
-  cacheAt = Date.now();
-  return cache;
 }
 
 export async function writeState(state) {
@@ -45,8 +34,6 @@ export async function writeState(state) {
     addRandomSuffix: false,
     allowOverwrite: true,
   });
-  cache = state;
-  cacheAt = Date.now();
 }
 
 export function generateCode() {
