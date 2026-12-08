@@ -13,7 +13,7 @@ const DEFAULT_STATE = {
 export async function readState() {
   if (!TOKEN) return DEFAULT_STATE;
   try {
-    const blob = await get(PATHNAME, { token: TOKEN });
+    const blob = await get(PATHNAME, { token: TOKEN, access: 'private' });
     const parsed = JSON.parse(await blob.text());
     return {
       master: parsed.master || DEFAULT_STATE.master,
