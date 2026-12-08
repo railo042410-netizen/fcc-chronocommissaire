@@ -335,16 +335,10 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
   };
 
   /**
-   * Detiene (congela) el cronómetro en el instante exacto en que cruza un corredor,
-   * registra su dorsal y deja que el servicio calcule su posición de llegada.
+   * Registra la llegada de un dorsal capturando la hora actual del cronómetro.
+   * @param freeze true congela el reloj antes de registrar; false lo deja corriendo.
    */
-  const handleStopAndRegisterArrival = () => {
-    const bib = parseInt(arrivalBib, 10);
-    if (!bib || bib <= 0) {
-      showNotification('INGRESE UN DORSAL VÁLIDO PARA REGISTRAR LA LLEGADA');
-      return;
-    }
-
+  const registerArrival = (bib: number, freeze: boolean) => {
     const existing = timings.find((t) => t.bib === bib);
     if (!existing) {
       showNotification(`DORSAL #${bib} NO ESTÁ EN LA CARRERA`);
@@ -355,8 +349,7 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
       return;
     }
 
-    // Congelar el reloj para capturar la hora exacta de paso por meta.
-    if (!timerEngine.isClockPaused()) {
+    if (freeze && !timerEngine.isClockPaused()) {
       timerEngine.pauseClock();
       setIsClockPaused(true);
     }
@@ -371,11 +364,33 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
     const rider = riderMap.get(bib);
 
     showNotification(
-      `POSICIÓN ${position ?? '—'} · DORSAL #${bib} ${rider ? `${rider.lastName.toUpperCase()} ${rider.firstName}` : ''} · ${timeStr}`
+      `POSICIÓN ${position ?? '—'} · DORSAL #${bib} ${rider ? `${rider.lastName.toUpperCase()} ${rider.firstName}` : ''} · ${timeStr}` +
+        (freeze ? ' · CRONÓMETRO CONGELADO' : ' · CARRERA EN MARCHA')
     );
     setArrivalBib('');
     setSelectedBib('');
     setQuickpadInput('');
+  };
+
+  const readArrivalBib = (): number | null => {
+    const bib = parseInt(arrivalBib, 10);
+    if (!bib || bib <= 0) {
+      showNotification('INGRESE UN DORSAL VÁLIDO PARA REGISTRAR LA LLEGADA');
+      return null;
+    }
+    return bib;
+  };
+
+  /** Registro con la carrera en marcha: el cronómetro NO se detiene. */
+  const handleRegisterArrivalLive = () => {
+    const bib = readArrivalBib();
+    if (bib !== null) registerArrival(bib, false);
+  };
+
+  /** Detiene (congela) el cronómetro en el instante exacto y registra el dorsal. */
+  const handleStopAndRegisterArrival = () => {
+    const bib = readArrivalBib();
+    if (bib !== null) registerArrival(bib, true);
   };
 
   const handleResumeArrivalClock = () => {
@@ -897,17 +912,25 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
                 value={arrivalBib}
                 onChange={(e) => setArrivalBib(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleStopAndRegisterArrival();
+                  if (e.key === 'Enter') handleRegisterArrivalLive();
                 }}
                 placeholder="Ej. 14"
                 className="flex-1 min-w-0 bg-[#161C2C] border-2 border-[#2C3852] focus:border-rose-500 text-white font-mono text-lg font-black px-3 py-2 rounded-lg placeholder:text-slate-500 placeholder:text-xs"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                onClick={handleRegisterArrivalLive}
+                className="py-2.5 px-2 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-rose-950/50 transition flex items-center justify-center gap-1.5"
+                title="Registrar la llegada sin detener el cronómetro (carrera en marcha)"
+              >
+                <Flag className="w-3.5 h-3.5 fill-current" />
+                <span>Registrar en Marcha</span>
+              </button>
               <button
                 onClick={handleStopAndRegisterArrival}
-                className="py-2.5 px-2 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-rose-950/50 transition flex items-center justify-center gap-1.5"
+                className="py-2.5 px-2 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-300 border border-amber-500/40 font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5"
                 title="Congela el cronómetro y registra el dorsal en la línea de meta"
               >
                 <Pause className="w-3.5 h-3.5 fill-current" />
@@ -924,7 +947,7 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
               </button>
             </div>
             <span className="text-[10px] text-slate-500 leading-snug">
-              Al registrar, el reloj se congela en milésimas y se asigna automáticamente la siguiente posición de llegada.
+                            "Registrar en Marcha" captura la hora sin detener el reloj; "Parar y Registrar" lo congela en milésimas. En ambos casos se asigna automáticamente la siguiente posición.
             </span>
           </div>
 
@@ -932,7 +955,7 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
           <div className="lg:col-span-7 p-3 rounded-xl bg-[#0B0F19] border border-[#1E273C]">
             {arrivalPositions.length === 0 ? (
               <div className="h-full flex items-center justify-center text-center text-xs text-slate-500 px-4">
-                Aún no hay corredores en meta. Ingrese el dorsal del primero que cruce la línea y pulse "Parar y Registrar".
+                Aún no hay corredores en meta. Ingrese el dorsal del primero que cruce la línea y pulse "Registrar en Marcha".
               </div>
             ) : (
               <div className="space-y-1 max-h-[168px] overflow-y-auto pr-1">
