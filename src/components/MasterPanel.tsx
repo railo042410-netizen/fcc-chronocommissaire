@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Crown,
   Plus,
@@ -23,36 +23,66 @@ export const MasterPanel: React.FC<MasterPanelProps> = ({ onGoOperator, onLogout
   const [error, setError] = useState('');
   const [created, setCreated] = useState<SubAccount | null>(null);
   const [copied, setCopied] = useState(false);
-  const [version, setVersion] = useState(0);
+  const [subs, setSubs] = useState<SubAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
-  const subs = accountsService.getSubAccounts();
   const isMaster = accountsService.isMaster();
 
-  const refresh = () => setVersion((v) => v + 1);
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const account = accountsService.generateSubAccount(name);
-    if (!account) {
-      setError('Ingresa un nombre y verifica que la sesión maestra esté activa.');
-      return;
+  const refresh = async () => {
+    try {
+      setSubs(await accountsService.getSubAccounts());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudieron cargar las subcuentas');
+    } finally {
+      setLoading(false);
     }
-    setName('');
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
     setError('');
-    setCreated(account);
-    refresh();
+    try {
+      const account = await accountsService.generateSubAccount(name);
+      setName('');
+      setCreated(account);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear la subcuenta');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleToggle = (account: SubAccount) => {
-    accountsService.setSubAccountActive(account.id, !account.active);
-    refresh();
+  const handleToggle = async (account: SubAccount) => {
+    setBusy(true);
+    try {
+      await accountsService.setSubAccountActive(account.id, !account.active);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar el estado');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleDelete = (account: SubAccount) => {
+  const handleDelete = async (account: SubAccount) => {
     if (!window.confirm(`¿Eliminar la subcuenta "${account.name}"?`)) return;
-    accountsService.deleteSubAccount(account.id);
-    if (created?.id === account.id) setCreated(null);
-    refresh();
+    setBusy(true);
+    try {
+      await accountsService.deleteSubAccount(account.id);
+      if (created?.id === account.id) setCreated(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar la subcuenta');
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (!isMaster) {
@@ -116,7 +146,8 @@ export const MasterPanel: React.FC<MasterPanelProps> = ({ onGoOperator, onLogout
             />
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5"
+              disabled={busy || !name.trim()}
+              className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               Crear subcuenta
@@ -148,7 +179,7 @@ export const MasterPanel: React.FC<MasterPanelProps> = ({ onGoOperator, onLogout
           )}
         </section>
 
-        <section className="rounded-2xl bg-[#0F1422] border border-[#232E45] shadow-xl overflow-hidden" data-version={version}>
+        <section className="rounded-2xl bg-[#0F1422] border border-[#232E45] shadow-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-[#1E2538] flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wider text-white">
               Subcuentas ({subs.length})
@@ -158,7 +189,9 @@ export const MasterPanel: React.FC<MasterPanelProps> = ({ onGoOperator, onLogout
             </span>
           </div>
 
-          {subs.length === 0 ? (
+          {loading ? (
+            <div className="p-8 text-center text-slate-500 text-xs">Cargando subcuentas…</div>
+          ) : subs.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-xs">
               Aún no hay subcuentas. Crea la primera desde el formulario anterior.
             </div>
@@ -185,7 +218,8 @@ export const MasterPanel: React.FC<MasterPanelProps> = ({ onGoOperator, onLogout
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleToggle(account)}
-                      className={`px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                      disabled={busy}
+                      className={`px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50 ${
                         account.active
                           ? 'bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40'
                           : 'bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40'
@@ -196,8 +230,9 @@ export const MasterPanel: React.FC<MasterPanelProps> = ({ onGoOperator, onLogout
                     </button>
                     <button
                       onClick={() => handleDelete(account)}
+                      disabled={busy}
                       title="Eliminar subcuenta"
-                      className="p-2 rounded-lg bg-[#161C2C] hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-[#263148]"
+                      className="p-2 rounded-lg bg-[#161C2C] hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-[#263148] disabled:opacity-50"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

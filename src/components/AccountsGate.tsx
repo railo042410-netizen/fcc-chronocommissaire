@@ -12,25 +12,34 @@ export const AccountsGate: React.FC<AccountsGateProps> = ({ onAuthenticated }) =
   const [pin, setPin] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const handleMaster = (e: React.FormEvent) => {
+  const handleMaster = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accountsService.loginAsMaster(pin)) {
-      setError('Código maestro incorrecto.');
-      return;
-    }
+    setBusy(true);
     setError('');
-    onAuthenticated();
+    try {
+      await accountsService.loginAsMaster(pin);
+      onAuthenticated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleSub = (e: React.FormEvent) => {
+  const handleSub = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accountsService.loginAsSub(code)) {
-      setError('Código de subcuenta no válido o desactivado.');
-      return;
-    }
+    setBusy(true);
     setError('');
-    onAuthenticated();
+    try {
+      await accountsService.loginAsSub(code);
+      onAuthenticated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -98,10 +107,11 @@ export const AccountsGate: React.FC<AccountsGateProps> = ({ onAuthenticated }) =
             {error && <p className="text-xs text-rose-400">{error}</p>}
             <button
               type="submit"
-              className="w-full py-3 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-rose-950/50"
+              disabled={busy}
+              className="w-full py-3 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-rose-950/50"
             >
               <LogIn className="w-4 h-4" />
-              Entrar como maestro
+              {busy ? 'Verificando…' : 'Entrar como maestro'}
             </button>
           </form>
         ) : (
@@ -126,10 +136,11 @@ export const AccountsGate: React.FC<AccountsGateProps> = ({ onAuthenticated }) =
             {error && <p className="text-xs text-rose-400">{error}</p>}
             <button
               type="submit"
-              className="w-full py-3 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-rose-950/50"
+              disabled={busy}
+              className="w-full py-3 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-rose-950/50"
             >
               <LogIn className="w-4 h-4" />
-              Entrar a la subcuenta
+              {busy ? 'Verificando…' : 'Entrar a la subcuenta'}
             </button>
           </form>
         )}

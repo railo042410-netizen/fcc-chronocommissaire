@@ -46,6 +46,7 @@ export default function App() {
   const [highContrastMode, setHighContrastMode] = useState<boolean>(false);
   const [showIOSInstallGuide, setShowIOSInstallGuide] = useState<boolean>(false);
   const [session, setSession] = useState<AccountSession | null>(() => accountsService.getSession());
+  const [authLoading, setAuthLoading] = useState(true);
   const [masterView, setMasterView] = useState<'office' | 'operator'>('office');
 
   // PWA detection hook
@@ -70,10 +71,12 @@ export default function App() {
   }, [reloadAllData]);
 
   useEffect(() => {
-    const syncSession = () => setSession(accountsService.getSession());
-    const unsub = accountsService.subscribe(syncSession);
-    syncSession();
-    return () => { unsub(); };
+    let mounted = true;
+    accountsService
+      .fetchMe()
+      .then((current) => { if (mounted) setSession(current); })
+      .finally(() => { if (mounted) setAuthLoading(false); });
+    return () => { mounted = false; };
   }, []);
 
   // Al cambiar de cuenta se recargan los datos del espacio aislado correspondiente.
@@ -93,11 +96,19 @@ export default function App() {
     setHighContrastMode((prev) => !prev);
   };
 
-  const handleLogout = () => {
-    accountsService.logout();
+  const handleLogout = async () => {
+    await accountsService.logout();
     setSession(null);
     setMasterView('office');
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#090A0F] text-slate-400 text-sm">
+        Verificando sesión…
+      </div>
+    );
+  }
 
   if (!session) {
     return (
@@ -107,7 +118,7 @@ export default function App() {
     );
   }
 
-  if (session.type === 'master' && masterView === 'office') {
+  if (session.role === 'master' && masterView === 'office') {
     return (
       <MasterPanel
         onGoOperator={() => setMasterView('operator')}
@@ -139,15 +150,15 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-[11px]">
           <div className="flex items-center gap-2 min-w-0">
             <span className={`w-2 h-2 rounded-full shrink-0 ${
-              session.type === 'master' ? 'bg-amber-400' : 'bg-emerald-400'
+              session.role === 'master' ? 'bg-amber-400' : 'bg-emerald-400'
             }`}></span>
             <span className="text-slate-400 uppercase tracking-wider font-bold shrink-0">
-              {session.type === 'master' ? 'Cuenta maestra' : 'Subcuenta'}
+              {session.role === 'master' ? 'Cuenta maestra' : 'Subcuenta'}
             </span>
             <span className="text-white font-bold truncate">{accountsService.getAccountLabel()}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {session.type === 'master' && (
+            {session.role === 'master' && (
               <button
                 onClick={() => setMasterView('office')}
                 className="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 font-bold uppercase tracking-wider"
