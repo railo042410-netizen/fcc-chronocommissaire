@@ -64,12 +64,15 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
   // Master clock state ticking every 30ms for ultra fluid millisecond precision
   const [masterTime, setMasterTime] = useState<number>(timerEngine.getMasterTimeMs());
   const [isClockPaused, setIsClockPaused] = useState<boolean>(timerEngine.isClockPaused());
-  const [activeTab, setActiveTab] = useState<'leaderboard' | 'oncourse' | 'ramp' | 'schedule'>('leaderboard');
+  const [activeTab, setActiveTab] = useState<'leaderboard' | 'oncourse' | 'positions' | 'schedule'>('leaderboard');
   
   // Quick marking inputs
   const [selectedBib, setSelectedBib] = useState<number | ''>('');
   const [quickpadInput, setQuickpadInput] = useState<string>('');
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+
+  // Línea de meta: parar el cronómetro, registrar dorsal y generar posiciones
+  const [arrivalBib, setArrivalBib] = useState<string>('');
 
   // Interval config modal
   const [showConfigModal, setShowConfigModal] = useState(false);
@@ -155,6 +158,13 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
   // Provisional leader ("Silla Caliente / Hot Seat")
   const hotSeatLeader = finishedList.length > 0 ? finishedList[0] : null;
   const hotSeatRider = hotSeatLeader ? riderMap.get(hotSeatLeader.bib) : null;
+
+  // Posiciones de llegada (orden real en que cruzaron la meta).
+  const arrivalPositions = useMemo(() => {
+    return timings
+      .filter((t) => t.status === 'finished' && t.finishOrder !== null && t.finishOrder !== undefined)
+      .sort((a, b) => (a.finishOrder || 0) - (b.finishOrder || 0));
+  }, [timings]);
 
   // Next rider on the start ramp
   const nextRiderOnRamp = scheduledList.length > 0 ? scheduledList[0] : null;
@@ -322,6 +332,57 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
     }
     if (selectedBib === bib) setSelectedBib('');
     setQuickpadInput('');
+  };
+
+  /**
+   * Detiene (congela) el cronómetro en el instante exacto en que cruza un corredor,
+   * registra su dorsal y deja que el servicio calcule su posición de llegada.
+   */
+  const handleStopAndRegisterArrival = () => {
+    const bib = parseInt(arrivalBib, 10);
+    if (!bib || bib <= 0) {
+      showNotification('INGRESE UN DORSAL VÁLIDO PARA REGISTRAR LA LLEGADA');
+      return;
+    }
+
+    const existing = timings.find((t) => t.bib === bib);
+    if (!existing) {
+      showNotification(`DORSAL #${bib} NO ESTÁ EN LA CARRERA`);
+      return;
+    }
+    if (existing.status === 'finished') {
+      showNotification(`DORSAL #${bib} YA ESTÁ REGISTRADO EN META (POSICIÓN ${existing.finishOrder || '—'})`);
+      return;
+    }
+
+    // Congelar el reloj para capturar la hora exacta de paso por meta.
+    if (!timerEngine.isClockPaused()) {
+      timerEngine.pauseClock();
+      setIsClockPaused(true);
+    }
+
+    const now = timerEngine.getMasterTimeMs();
+    const timeStr = timerEngine.formatTimeOfDay(now, true);
+    storageService.recordFinish(bib, now, timeStr);
+    onTimingsUpdated();
+
+    const registered = storageService.getTimings().find((t) => t.bib === bib);
+    const position = registered?.finishOrder ?? null;
+    const rider = riderMap.get(bib);
+
+    showNotification(
+      `POSICIÓN ${position ?? '—'} · DORSAL #${bib} ${rider ? `${rider.lastName.toUpperCase()} ${rider.firstName}` : ''} · ${timeStr}`
+    );
+    setArrivalBib('');
+    setSelectedBib('');
+    setQuickpadInput('');
+  };
+
+  const handleResumeArrivalClock = () => {
+    if (!timerEngine.isClockPaused()) return;
+    timerEngine.resumeClock();
+    setIsClockPaused(false);
+    showNotification('CRONÓMETRO REANUDADO · SIGUIENTE CORREDOR EN RUTA');
   };
 
   const handleMarkSplit = (splitNum: 1 | 2, bibToMark: number) => {
@@ -801,6 +862,128 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
         </div>
       </div>
 
+      {/* LÍNEA DE META: PARAR CRONÓMETRO, REGISTRAR DORSAL Y GENERAR POSICIONES */}
+      <div className="p-4 md:p-5 rounded-2xl bg-gradient-to-br from-[#121726] to-[#0D111A] border border-rose-500/30 shadow-xl space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Flag className="w-5 h-5 text-rose-500 fill-current" />
+            <h3 className="text-base font-bold text-white tracking-tight">
+              Línea de Meta · Registro de Posiciones
+            </h3>
+            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+              isClockPaused
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+            }`}>
+              {isClockPaused ? 'CRONÓMETRO CONGELADO' : 'CRONÓMETRO EN MARCHA'}
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-400">
+            {arrivalPositions.length} corredor(es) en meta · Próxima posición: #{arrivalPositions.length + 1}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          {/* Controles de registro */}
+          <div className="lg:col-span-5 flex flex-col gap-2 p-3 rounded-xl bg-[#0B0F19] border border-[#1E273C]">
+            <div className="flex items-center gap-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-rose-400 whitespace-nowrap">
+                Dorsal que llega
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={999}
+                value={arrivalBib}
+                onChange={(e) => setArrivalBib(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleStopAndRegisterArrival();
+                }}
+                placeholder="Ej. 14"
+                className="flex-1 min-w-0 bg-[#161C2C] border-2 border-[#2C3852] focus:border-rose-500 text-white font-mono text-lg font-black px-3 py-2 rounded-lg placeholder:text-slate-500 placeholder:text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={handleStopAndRegisterArrival}
+                className="py-2.5 px-2 rounded-lg bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-rose-950/50 transition flex items-center justify-center gap-1.5"
+                title="Congela el cronómetro y registra el dorsal en la línea de meta"
+              >
+                <Pause className="w-3.5 h-3.5 fill-current" />
+                <span>Parar y Registrar</span>
+              </button>
+              <button
+                onClick={handleResumeArrivalClock}
+                disabled={!isClockPaused}
+                className="py-2.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-[#1A2234] disabled:text-slate-500 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5"
+                title="Reanuda el cronómetro después de registrar la llegada"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Reanudar</span>
+              </button>
+            </div>
+            <span className="text-[10px] text-slate-500 leading-snug">
+              Al registrar, el reloj se congela en milésimas y se asigna automáticamente la siguiente posición de llegada.
+            </span>
+          </div>
+
+          {/* Últimas posiciones registradas */}
+          <div className="lg:col-span-7 p-3 rounded-xl bg-[#0B0F19] border border-[#1E273C]">
+            {arrivalPositions.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-center text-xs text-slate-500 px-4">
+                Aún no hay corredores en meta. Ingrese el dorsal del primero que cruce la línea y pulse "Parar y Registrar".
+              </div>
+            ) : (
+              <div className="space-y-1 max-h-[168px] overflow-y-auto pr-1">
+                {arrivalPositions.slice(0, 8).map((item) => {
+                  const rider = riderMap.get(item.bib);
+                  return (
+                    <div
+                      key={item.bib}
+                      className={`flex items-center gap-2 px-2 py-1.5 rounded-lg border ${
+                        item.finishOrder === 1
+                          ? 'bg-amber-500/10 border-amber-500/30'
+                          : item.finishOrder && item.finishOrder <= 3
+                          ? 'bg-slate-100/5 border-slate-400/20'
+                          : 'bg-[#121826] border-[#1E273C]'
+                      }`}
+                    >
+                      <span className={`w-7 h-7 rounded-lg font-mono font-black text-xs flex items-center justify-center shrink-0 ${
+                        item.finishOrder === 1
+                          ? 'bg-amber-500 text-black'
+                          : item.finishOrder === 2
+                          ? 'bg-slate-300 text-black'
+                          : item.finishOrder === 3
+                          ? 'bg-amber-700 text-white'
+                          : 'bg-[#1A2234] text-slate-300'
+                      }`}>
+                        {item.finishOrder}
+                      </span>
+                      <span className="font-mono font-bold text-white text-xs min-w-[34px]">#{item.bib}</span>
+                      <span className="flex-1 min-w-0 truncate text-xs text-slate-200">
+                        {rider ? `${rider.lastName.toUpperCase()}, ${rider.firstName}` : `Dorsal ${item.bib}`}
+                      </span>
+                      <span className="font-mono text-[11px] text-rose-300 font-bold shrink-0">
+                        {item.finishTimeStr || timerEngine.formatTimeOfDay(item.finishTimeMs, true)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {arrivalPositions.length > 0 && (
+              <button
+                onClick={() => setActiveTab('positions')}
+                className="mt-2 w-full py-1.5 rounded-lg bg-[#161C2C] hover:bg-[#20293F] border border-[#26334C] text-slate-300 text-[11px] font-bold uppercase tracking-wider transition"
+              >
+                Ver todas las posiciones ({arrivalPositions.length})
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* QUICK MARKING WORKSTATION (Cabina de Marcación Rápida con Botones Táctiles Gigantes) */}
       <div className="p-4 md:p-5 rounded-2xl bg-[#0F1422] border border-[#232D42] shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#1E273A] pb-3">
@@ -979,6 +1162,18 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('positions')}
+            className={`px-4 py-2 text-xs md:text-sm font-bold uppercase tracking-wider transition rounded-t-lg flex items-center gap-2 ${
+              activeTab === 'positions'
+                ? 'bg-[#121726] text-rose-400 border-t-2 border-rose-500'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            Posiciones de Llegada ({arrivalPositions.length})
+          </button>
+
+          <button
             onClick={() => setActiveTab('schedule')}
             className={`px-4 py-2 text-xs md:text-sm font-bold uppercase tracking-wider transition rounded-t-lg flex items-center gap-2 ${
               activeTab === 'schedule'
@@ -990,6 +1185,86 @@ export const TimingConsole: React.FC<TimingConsoleProps> = ({
             Startlist & Horarios ({timings.length})
           </button>
         </div>
+
+        {/* TAB: POSICIONES DE LLEGADA (ORDEN EN QUE CRUZARON LA META) */}
+        {activeTab === 'positions' && (
+          <div className="rounded-xl border border-[#1E2538] overflow-hidden bg-[#0D111A]">
+            <div className="flex items-center justify-between px-4 py-2 border-b border-[#1E2538] bg-[#121724]">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
+                Orden oficial de llegada · {competitionMeta.shortLabel}
+              </span>
+              <span className="text-[10px] text-slate-400">
+                {arrivalPositions.length} de {timings.length} corredores en meta
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs md:text-sm">
+                <thead className="bg-[#121724] text-slate-400 border-b border-[#1E2538] uppercase font-mono text-[11px] tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3 text-center w-14">Pos</th>
+                    <th className="py-3 px-3 text-center w-16">Dorsal</th>
+                    <th className="py-3 px-4">Corredor</th>
+                    <th className="py-3 px-4">Equipo</th>
+                    <th className="py-3 px-3 text-right">Hora de Llegada</th>
+                    <th className="py-3 px-3 text-right">Tiempo Oficial</th>
+                    <th className="py-3 px-3 text-center">Diferencia</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#182030]">
+                  {arrivalPositions.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-slate-500">
+                        No hay posiciones registradas. Use el panel "Línea de Meta" para parar el cronómetro y registrar el dorsal que llega.
+                      </td>
+                    </tr>
+                  ) : (
+                    arrivalPositions.map((item, idx) => {
+                      const rider = riderMap.get(item.bib);
+                      const first = idx === 0;
+                      return (
+                        <tr key={item.bib} className={`hover:bg-[#131926] transition ${first ? 'bg-amber-500/5' : ''}`}>
+                          <td className="py-3 px-3 text-center">
+                            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-mono font-black text-xs ${
+                              item.finishOrder === 1
+                                ? 'bg-amber-500 text-black shadow-md shadow-amber-500/30'
+                                : item.finishOrder === 2
+                                ? 'bg-slate-300 text-black'
+                                : item.finishOrder === 3
+                                ? 'bg-amber-700 text-white'
+                                : 'bg-[#1A2234] text-slate-300'
+                            }`}>
+                              {item.finishOrder}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-center font-mono font-bold text-white">#{item.bib}</td>
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-white">
+                              {rider ? `${rider.lastName.toUpperCase()}, ${rider.firstName}` : `Dorsal ${item.bib}`}
+                            </div>
+                            <span className="text-[11px] text-slate-400">{rider?.category} · {rider?.country}</span>
+                          </td>
+                          <td className="py-3 px-4 text-slate-300">
+                            <div>{rider?.team}</div>
+                            <span className="text-[10px] font-mono text-slate-500">{rider?.teamCode}</span>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono text-rose-300 font-bold">
+                            {item.finishTimeStr || timerEngine.formatTimeOfDay(item.finishTimeMs, true)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono-numbers text-sm font-black text-white">
+                            {timerEngine.formatDuration(item.officialDurationMs, true)}
+                          </td>
+                          <td className="py-3 px-3 text-center font-mono text-xs text-slate-300">
+                            {first ? 'LÍDER' : timerEngine.formatGap(item.gapLeaderMs)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {/* TAB 1A: CLASIFICACIÓN POR EQUIPOS (CRE) */}
         {activeTab === 'leaderboard' && teamEvent && (

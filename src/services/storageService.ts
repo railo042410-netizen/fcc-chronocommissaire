@@ -289,11 +289,20 @@ class OfflineStorageManager {
     const massStart = isMassStart(config.competitionType);
 
     // Orden real de llegada (independiente de las bonificaciones).
+    // Si la posición ya fue asignada al registrar en línea de meta, se conserva;
+    // para datos históricos se infiere ordenando por hora de llegada.
     const finishOrderMap = new Map<number, number>();
-    timings
-      .filter((t) => t.status === 'finished' && t.finishTimeMs !== null)
-      .sort((a, b) => (a.finishTimeMs || 0) - (b.finishTimeMs || 0))
-      .forEach((timing, index) => finishOrderMap.set(timing.bib, index + 1));
+    const registered = timings.filter(
+      (t) => t.status === 'finished' && t.finishOrder !== null && t.finishOrder !== undefined
+    );
+    if (registered.length > 0) {
+      registered.forEach((timing) => finishOrderMap.set(timing.bib, timing.finishOrder as number));
+    } else {
+      timings
+        .filter((t) => t.status === 'finished' && t.finishTimeMs !== null)
+        .sort((a, b) => (a.finishTimeMs || 0) - (b.finishTimeMs || 0))
+        .forEach((timing, index) => finishOrderMap.set(timing.bib, index + 1));
+    }
 
     // Bonificaciones de etapa para ruta y criterium (1.º, 2.º y 3.º).
     const bonusByBib = new Map<number, number>();
@@ -507,6 +516,11 @@ class OfflineStorageManager {
     item.officialDurationMs = rawDuration + (item.timePenaltyMs || 0);
     item.status = 'finished';
     item.updatedAt = Date.now();
+
+    // Asignar la posición de llegada en el orden real en que cruzan la meta.
+    const nextPosition =
+      timings.filter((t) => t.status === 'finished' && t.finishOrder !== null && t.finishOrder !== undefined).length + 1;
+    item.finishOrder = item.finishOrder ?? nextPosition;
 
     const config = this.getStageConfig();
     if (config.competitionType === 'criterium' && (config.laps || 0) > 0) {
