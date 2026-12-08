@@ -13,6 +13,9 @@ import { SanctionsAndBulletinModule } from './components/SanctionsAndBulletinMod
 import { OfflineSyncModule } from './components/OfflineSyncModule';
 import { ArchitectureModule } from './components/ArchitectureModule';
 import { storageService } from './services/storageService';
+import { accountsService, AccountSession } from './services/accountsService';
+import { AccountsGate } from './components/AccountsGate';
+import { MasterPanel } from './components/MasterPanel';
 import { usePWA } from './hooks/usePWA';
 import { 
   Rider, 
@@ -42,6 +45,8 @@ export default function App() {
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [highContrastMode, setHighContrastMode] = useState<boolean>(false);
   const [showIOSInstallGuide, setShowIOSInstallGuide] = useState<boolean>(false);
+  const [session, setSession] = useState<AccountSession | null>(() => accountsService.getSession());
+  const [masterView, setMasterView] = useState<'office' | 'operator'>('office');
 
   // PWA detection hook
   const { isOnline, isInstallable, isIOS, triggerInstall } = usePWA();
@@ -64,6 +69,18 @@ export default function App() {
     return unsub;
   }, [reloadAllData]);
 
+  useEffect(() => {
+    const syncSession = () => setSession(accountsService.getSession());
+    const unsub = accountsService.subscribe(syncSession);
+    syncSession();
+    return () => { unsub(); };
+  }, []);
+
+  // Al cambiar de cuenta se recargan los datos del espacio aislado correspondiente.
+  useEffect(() => {
+    reloadAllData();
+  }, [session, reloadAllData]);
+
   const handleInstallClick = async () => {
     if (isInstallable) {
       await triggerInstall();
@@ -75,6 +92,29 @@ export default function App() {
   const toggleHighContrast = () => {
     setHighContrastMode((prev) => !prev);
   };
+
+  const handleLogout = () => {
+    accountsService.logout();
+    setSession(null);
+    setMasterView('office');
+  };
+
+  if (!session) {
+    return (
+      <div className={highContrastMode ? 'bg-black text-white' : 'bg-[#090A0F] text-slate-100'}>
+        <AccountsGate onAuthenticated={() => setSession(accountsService.getSession())} />
+      </div>
+    );
+  }
+
+  if (session.type === 'master' && masterView === 'office') {
+    return (
+      <MasterPanel
+        onGoOperator={() => setMasterView('operator')}
+        onLogout={handleLogout}
+      />
+    );
+  }
 
   return (
     <div className={`min-h-screen flex flex-col transition-colors ${
@@ -93,6 +133,37 @@ export default function App() {
         highContrastMode={highContrastMode}
         toggleHighContrast={toggleHighContrast}
       />
+
+      {/* Franja de cuenta activa: la maestra puede volver a su panel; las subcuentas solo ven su nombre */}
+      <div className="bg-[#0B0F19] border-b border-[#1C2335] px-4 lg:px-8 py-1.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-[11px]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${
+              session.type === 'master' ? 'bg-amber-400' : 'bg-emerald-400'
+            }`}></span>
+            <span className="text-slate-400 uppercase tracking-wider font-bold shrink-0">
+              {session.type === 'master' ? 'Cuenta maestra' : 'Subcuenta'}
+            </span>
+            <span className="text-white font-bold truncate">{accountsService.getAccountLabel()}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {session.type === 'master' && (
+              <button
+                onClick={() => setMasterView('office')}
+                className="px-2 py-1 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 font-bold uppercase tracking-wider"
+              >
+                Panel maestro
+              </button>
+            )}
+            <button
+              onClick={handleLogout}
+              className="px-2 py-1 rounded bg-[#161C2C] hover:bg-[#20293F] border border-[#263148] text-slate-300 font-bold uppercase tracking-wider"
+            >
+              Salir
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8">

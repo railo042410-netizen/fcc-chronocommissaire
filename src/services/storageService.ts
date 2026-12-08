@@ -15,10 +15,15 @@ import {
   INITIAL_BULLETIN 
 } from '../data/seedData';
 import { getCompetitionMeta, isMassStart, isTeamEvent } from '../data/competitionTypes';
+import { accountsService } from './accountsService';
 
 const DB_NAME = 'FCC_CHRONOCOMMISSAIRE_DB';
 const DB_VERSION = 1;
-const STORAGE_PREFIX = 'fcc_chrono_';
+
+/** Cada cuenta (maestra o subcuenta) usa su propio espacio de datos. */
+function getStoragePrefix(): string {
+  return accountsService.getStorageScope();
+}
 
 type StoreCallback = () => void;
 
@@ -141,7 +146,7 @@ class OfflineStorageManager {
   public getItem<T>(key: string): T | null {
     if (typeof window === 'undefined') return null;
     try {
-      const item = localStorage.getItem(STORAGE_PREFIX + key);
+      const item = localStorage.getItem(getStoragePrefix() + key);
       return item ? JSON.parse(item) : null;
     } catch {
       return null;
@@ -151,7 +156,7 @@ class OfflineStorageManager {
   public setItem<T>(key: string, data: T): void {
     if (typeof window === 'undefined') return;
     try {
-      localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(data));
+      localStorage.setItem(getStoragePrefix() + key, JSON.stringify(data));
       this.notifySubscribers();
     } catch (err) {
       console.error('[FCC Storage] Error persisting to local storage:', err);
