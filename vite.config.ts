@@ -11,7 +11,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
+        includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-512-maskable.png', 'icon-16x16.png', 'icon-32x32.png'],
         manifest: {
           id: '/',
           name: 'FCC ChronoCommissaire Pro',
@@ -19,6 +19,7 @@ export default defineConfig(() => {
           description: 'Plataforma PWA de alta precisión para el Colegio de Comisarios de la Federación Colombiana de Ciclismo.',
           theme_color: '#090a0f',
           background_color: '#090a0f',
+          lang: 'es',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -34,6 +35,12 @@ export default defineConfig(() => {
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
+            },
+            {
+              src: '/pwa-512-maskable.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
             },
           ],
         },
