@@ -1,6 +1,6 @@
 import { get, list, put } from '@vercel/blob';
 
-const PATHNAME = 'fcc-chrono-accounts.json';
+export const PATHNAME = 'fcc-chrono-accounts.json';
 const TOKEN = process.env.BLOB_READ_WRITE_TOKEN;
 
 const DEFAULT_STATE = {
