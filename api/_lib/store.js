@@ -1,4 +1,4 @@
-import { get, list, put } from '@vercel/blob';
+import { list, put } from '@vercel/blob';
 
 export const PATHNAME = 'fcc-chrono-accounts.json';
 const TOKEN = process.env.BLOB_READ_WRITE_TOKEN;
@@ -16,8 +16,12 @@ export async function readState() {
     const found = await list({ token: TOKEN, prefix: PATHNAME });
     const latest = found.blobs.sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime())[0];
     if (!latest) return DEFAULT_STATE;
-    const blob = await get(latest.url, { token: TOKEN, access: 'private' });
-    const parsed = JSON.parse(await blob.text());
+    const response = await fetch(latest.url, {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error(`Error leyendo Blob: ${response.status}`);
+    const parsed = JSON.parse(await response.text());
     return {
       master: parsed.master || DEFAULT_STATE.master,
       subaccounts: Array.isArray(parsed.subaccounts) ? parsed.subaccounts : [],
