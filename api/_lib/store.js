@@ -1,6 +1,6 @@
 import { list, put } from '@vercel/blob';
 
-export const PATHNAME = 'fcc-chrono-accounts.json';
+export const PATHNAME = 'fcc-accounts-';
 const TOKEN = process.env.BLOB_READ_WRITE_TOKEN;
 
 const DEFAULT_STATE = {
@@ -14,7 +14,7 @@ export async function readState() {
   if (!TOKEN) return DEFAULT_STATE;
   try {
     const found = await list({ token: TOKEN, prefix: PATHNAME });
-    const latest = found.blobs.sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime())[0];
+    const latest = found.blobs.sort((a, b) => b.pathname.localeCompare(a.pathname))[0];
     if (!latest) return DEFAULT_STATE;
     const response = await fetch(latest.url, {
       headers: { Authorization: `Bearer ${TOKEN}` },
@@ -34,12 +34,11 @@ export async function readState() {
 
 export async function writeState(state) {
   if (!TOKEN) throw new Error('BLOB_READ_WRITE_TOKEN no configurado');
-  await put(PATHNAME, JSON.stringify(state), {
+  await put(`${PATHNAME}${Date.now()}-${Math.random().toString(36).slice(2, 9)}.json`, JSON.stringify(state), {
     access: 'private',
     contentType: 'application/json',
     token: TOKEN,
     addRandomSuffix: false,
-    allowOverwrite: true,
   });
 }
 
