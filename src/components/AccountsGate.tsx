@@ -146,7 +146,7 @@ export const AccountsGate: React.FC<AccountsGateProps> = ({ onAuthenticated }) =
         )}
 
         <p className="text-[10px] text-slate-600 mt-6 text-center leading-snug">
-          Control de aplicación en el dispositivo. Para acceso seguro entre equipos se requiere autenticación en servidor.
+          Sesión verificada en el servidor con cookie HttpOnly. El panel de administración exige la cuenta maestra.
         </p>
       </div>
     </div>

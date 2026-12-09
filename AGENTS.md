@@ -1,9 +1,9 @@
 # AGENTS.md
 
 ## Project
-- Single-page React 19 + TypeScript + Vite 8 PWA (`FCC ChronoCommissaire Pro`) for Colombian cycling commissaires. UI, comments, notifications, and seed data are Spanish.
-- No backend, router, test suite, or CI, and the workspace is not a git repository. `metadata.json`, `.env.example`, and the `express`/`dotenv`/`@google/genai` deps are AI Studio leftovers: no code reads `GEMINI_API_KEY`/`APP_URL` or starts a server.
-- Static app: Vite outputs `dist/`; there are no server routes.
+- SPA React 19 + TypeScript + Vite 8 PWA (`FCC ChronoCommissaire Pro`) for Colombian cycling commissaires. UI, comments, notifications, and seed data are Spanish.
+- No router, test suite, or CI (the workspace is now a git repo). `metadata.json`, `.env.example`, and the `express`/`dotenv`/`@google/genai` deps are AI Studio leftovers: no code reads `GEMINI_API_KEY`/`APP_URL`.
+- Vite outputs `dist/`; Vercel also serves the serverless functions in `api/` (accounts/sessions/admin).
 
 ## Commands
 - Install with `npm install` (README) or `bun install` (`bun.lock` is committed). Do not add a second lockfile.
@@ -17,6 +17,13 @@
 - Vercel project `fcc-chronocommissaire` (production: https://fcc-chronocommissaire.vercel.app). Reuse it; do not create a new project.
 - `vercel deploy --prod --project fcc-chronocommissaire` deploys the source and builds remotely. Vercel auto-detects Vite, uses `bun.lock`, and publishes `dist/`.
 - Local build is not required for deployment; Vercel runs `bun install && bun run build`.
+
+## Cuentas y autorización
+- Cuenta maestra única: `RAFAEL LOPEZ`. Es la única que puede generar, activar y desactivar subcuentas (enforced en servidor, no solo en UI).
+- API en `api/*.js` (Vercel serverless): `/api/login`, `/api/me`, `/api/logout`, `/api/subaccounts`. Sesión en cookie `HttpOnly` firmada HMAC (`JWT_SECRET`); contraseña maestra desde `MASTER_PASSWORD` (por defecto `RAFAEL2026`).
+- Estado de cuentas persistido en Vercel Blob (`BLOB_READ_WRITE_TOKEN`), en blobs inmutables con prefijo `fcc-accounts-`; se lee el más reciente por pathname. Sin caché en memoria (evita estados viejos entre instancias).
+- Una subcuenta se vincula al primer `deviceId` que entra; otro dispositivo recibe 403. Al desactivarla se invalida su sesión (sube `version`).
+- Datos operativos siguen en `localStorage` con prefijo por cuenta (`fcc_chrono_` para la maestra, `fcc_chrono_sub_<id>_` para subcuentas): la maestra no aparece en las subcuentas.
 
 ## Architecture
 - Entry: `src/main.tsx` → `src/App.tsx`. App owns shared state, reloads from `storageService`, and passes data/callbacks down; there is no state library or React context.
