@@ -98,6 +98,7 @@ export default function App() {
 
   const handleLogout = async () => {
     await accountsService.logout();
+    window.history.replaceState({}, '', '/');
     setSession(null);
     setMasterView('office');
   };
